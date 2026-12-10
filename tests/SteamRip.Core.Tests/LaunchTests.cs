@@ -71,6 +71,20 @@ public class LaunchTests : IDisposable
     }
 
     [Fact]
+    public void Prefers_smartsteamloader_over_game_exe()
+    {
+        var dir = Path.Combine(_root, "Epic Mickey 2");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "DEM2.exe"), new byte[18 * 1024 * 1024]);
+        File.WriteAllBytes(Path.Combine(dir, "SmartSteamLoader_x86.exe"), new byte[232 * 1024]);
+        File.WriteAllText(Path.Combine(dir, "SmartSteamEmu.ini"), "Target = DEM2.exe\n");
+        Assert.Equal(
+            Path.Combine("Epic Mickey 2", "SmartSteamLoader_x86.exe"),
+            ExeFinder.Best(_root, "Disney Epic Mickey 2: The Power of Two")
+        );
+    }
+
+    [Fact]
     public void Proton_locator_runs_without_throwing()
     {
         var builds = ProtonLocator.Find();

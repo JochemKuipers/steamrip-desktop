@@ -97,6 +97,20 @@ public class LaunchOptionsTests
     }
 
     [Fact]
+    public void Compose_disables_lsteamclient_for_sse_loader()
+    {
+        var c = GameLauncher.Compose(
+            Spec(LaunchOptions.AppDefaults with { GameMode = false }),
+            "/usr/bin/umu-run",
+            "/x/SmartSteamLoader_x86.exe",
+            "/x/prefix",
+            Tools
+        );
+        Assert.Equal("1", c.Environment["PROTON_DISABLE_LSTEAMCLIENT"]);
+        Assert.Equal("0", c.Environment["PROTON_USE_WOW64"]);
+    }
+
+    [Fact]
     public void Compose_respects_user_size_and_skips_missing_tools()
     {
         var o = LaunchOptions.AppDefaults with

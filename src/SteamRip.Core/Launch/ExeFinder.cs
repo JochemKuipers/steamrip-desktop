@@ -141,6 +141,17 @@ public static class ExeFinder
                 score += 3; // UE layout
             if (lower.EndsWith("launcher") || lower.Contains("launcher"))
                 score -= 3; // usually a stub, but sometimes the only way in
+            // SSE / ColdClient loaders inject steamclient.dll; launching the game exe
+            // alone hits the real SteamAPI and dies looking for steamclient in Program Files.
+            if (
+                lower.StartsWith("smartsteamloader")
+                || lower is "coldclientloader" or "steamclient_loader" or "steamclient_loader_x64"
+            )
+            {
+                score += 40;
+                if (File.Exists(Path.Combine(f.DirectoryName!, "SmartSteamEmu.ini")))
+                    score += 10;
+            }
             if (depth == 0)
                 score += 2; // top-level exe in the collapsed game dir
             switch (f.Length)
@@ -148,8 +159,8 @@ public static class ExeFinder
                 case > 50 << 20:
                     score += 3;
                     break;
-                case < 300 << 10:
-                    score -= 2; // real games aren't tiny
+                case < 300 << 10 when !lower.StartsWith("smartsteamloader"):
+                    score -= 2; // real games aren't tiny; SSE loaders are
                     break;
             }
             list.Add(new Candidate(rel, f.Length, depth, score));

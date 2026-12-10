@@ -495,6 +495,18 @@ public sealed class GameLauncher(ILogger<GameLauncher>? logger = null)
                 env["PROTON_LOG"] = "1";
             if (!string.IsNullOrWhiteSpace(o.DllOverrides))
                 env["WINEDLLOVERRIDES"] = o.DllOverrides.Trim();
+            // Proton's lsteamclient hijacks Steam API loads; SSE/ColdClient inject their own steamclient.dll.
+            // proton-cachyos-native forces PROTON_USE_WOW64=1 via user_settings.py; new-WOW64 SEH breaks injector hooks.
+            var exeName = Path.GetFileNameWithoutExtension(exe);
+            if (
+                exeName.StartsWith("SmartSteamLoader", StringComparison.OrdinalIgnoreCase)
+                || exeName.Equals("ColdClientLoader", StringComparison.OrdinalIgnoreCase)
+                || exeName.StartsWith("steamclient_loader", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                env["PROTON_DISABLE_LSTEAMCLIENT"] = "1";
+                env["PROTON_USE_WOW64"] = "0";
+            }
 
             if (gamescope is not null)
             {
