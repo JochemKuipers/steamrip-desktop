@@ -1,5 +1,7 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using SteamRip.Core.Downloads;
 
 namespace SteamRip.Core.Catalog;
 
@@ -12,6 +14,7 @@ public sealed class CatalogClient(
 {
     private const string Fields = "id,slug,link,title,modified_gmt,date_gmt,acf,content,categories";
     private readonly ILogger _log = logger ?? NullLogger<CatalogClient>.Instance;
+    private bool _curl;
 
     public async Task<IReadOnlyList<CatalogPost>> GetPageAsync(
         int page,
@@ -24,24 +27,24 @@ public sealed class CatalogClient(
         for (var attempt = 1; ; attempt++)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            using var resp = await http.GetAsync(url, ct);
-            switch (resp.StatusCode)
+            var (status, body, retryAfter) = await FetchAsync(url, ct);
+            switch (status)
             {
-                case System.Net.HttpStatusCode.BadRequest:
+                case HttpStatusCode.BadRequest:
                     _log.LogDebug("REST page {Page}: 400 → past the last page", page);
                     return [];
-                case System.Net.HttpStatusCode.TooManyRequests
-                or System.Net.HttpStatusCode.ServiceUnavailable
-                or System.Net.HttpStatusCode.BadGateway when attempt <= 6:
+                case HttpStatusCode.TooManyRequests
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.BadGateway when attempt <= 6:
                 {
                     // The site rate-limits bursts of REST calls (seen at ~40 pages). Honour Retry-After, else back off geometrically.
                     var wait =
-                        resp.Headers.RetryAfter?.Delta
+                        retryAfter
                         ?? TimeSpan.FromSeconds(Math.Min(120, 10 * Math.Pow(2, attempt - 1)));
                     _log.LogWarning(
                         "REST page {Page}: HTTP {Status}, backing off {Wait}s (attempt {Attempt}/6)",
                         page,
-                        (int)resp.StatusCode,
+                        (int)status,
                         (int)wait.TotalSeconds,
                         attempt
                     );
@@ -49,8 +52,8 @@ public sealed class CatalogClient(
                     continue;
                 }
             }
-            resp.EnsureSuccessStatusCode();
-            var posts = CatalogParser.Parse(await resp.Content.ReadAsStringAsync(ct));
+            EnsureSuccess(status, url);
+            var posts = CatalogParser.Parse(body);
             _log.LogDebug(
                 "REST page {Page}: {Count} posts in {Ms} ms",
                 page,
@@ -74,11 +77,11 @@ public sealed class CatalogClient(
         for (var page = 1; page <= pages; page++)
         {
             var url = page == 1 ? $"{baseUrl}/top-games/" : $"{baseUrl}/top-games/page/{page}/";
-            using var resp = await http.GetAsync(url, ct);
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            var (status, body, _) = await FetchAsync(url, ct);
+            if (status == HttpStatusCode.NotFound)
                 break;
-            resp.EnsureSuccessStatusCode();
-            var found = CatalogParser.ParseTopGames(await resp.Content.ReadAsStringAsync(ct));
+            EnsureSuccess(status, url);
+            var found = CatalogParser.ParseTopGames(body);
             if (found.Count == 0)
                 break;
             ids.AddRange(found.Where(id => !ids.Contains(id)));
@@ -96,12 +99,10 @@ public sealed class CatalogClient(
     /// <summary>All categories (the site has ~20, used as genres). One request.</summary>
     public async Task<IReadOnlyList<Category>> GetCategoriesAsync(CancellationToken ct = default)
     {
-        using var resp = await http.GetAsync(
-            $"{baseUrl}/wp-json/wp/v2/categories?per_page=100&_fields=id,name,count",
-            ct
-        );
-        resp.EnsureSuccessStatusCode();
-        var cats = CatalogParser.ParseCategories(await resp.Content.ReadAsStringAsync(ct));
+        var url = $"{baseUrl}/wp-json/wp/v2/categories?per_page=100&_fields=id,name,count";
+        var (status, body, _) = await FetchAsync(url, ct);
+        EnsureSuccess(status, url);
+        var cats = CatalogParser.ParseCategories(body);
         _log.LogInformation("Categories: {Count}", cats.Count);
         return cats;
     }
@@ -131,5 +132,58 @@ public sealed class CatalogClient(
                 yield break;
             await Task.Delay(1500, ct); // politeness delay between pages; 429s are handled in GetPageAsync
         }
+    }
+
+    private async Task<(HttpStatusCode Status, string Body, TimeSpan? RetryAfter)> FetchAsync(
+        string url,
+        CancellationToken ct
+    )
+    {
+        if (!_curl)
+        {
+            using var resp = await http.GetAsync(url, ct);
+            var mitigated = resp.Headers.TryGetValues("cf-mitigated", out var vals)
+                ? vals.FirstOrDefault()
+                : null;
+            if (
+                CatalogCurl.IsChallenge((int)resp.StatusCode, mitigated)
+                && CatalogCurl.Find() is not null
+            )
+            {
+                _log.LogWarning(
+                    "Catalog {Url}: HTTP 403 cf-mitigated={Mit}; falling back to curl",
+                    url,
+                    mitigated
+                );
+                _curl = true;
+            }
+            else
+            {
+                return (
+                    resp.StatusCode,
+                    await resp.Content.ReadAsStringAsync(ct),
+                    resp.Headers.RetryAfter?.Delta
+                );
+            }
+        }
+
+        // User-Agent is a structured header: TryGetValues splits on spaces, so curl would send "Mozilla/5.0".
+        var ua =
+            http.DefaultRequestHeaders.UserAgent.Count > 0
+                ? http.DefaultRequestHeaders.UserAgent.ToString()
+                : Downloader.DefaultUserAgent;
+        var (code, body, retry) = await CatalogCurl.GetAsync(url, ua, ct);
+        return ((HttpStatusCode)code, body, retry);
+    }
+
+    private static void EnsureSuccess(HttpStatusCode status, string url)
+    {
+        if ((int)status is >= 200 and <= 299)
+            return;
+        throw new HttpRequestException(
+            $"HTTP {(int)status} {status} from {url}",
+            inner: null,
+            status
+        );
     }
 }
