@@ -47,7 +47,7 @@ public class HostPageTests
     public void FileDitch_expiry_decodes_from_signed_path_token()
     {
         var url =
-            "https://example.test/MTc5NDAzMzQ3Njpya29ZQndlUkhFM2ltZVhydURhSk5HN2tNcHMwYXo2ZlFSNWZpMVk3bmNNOjExMzYvYmFscGhhMjUvM2FkMm";
+            "https://lumisleepsby10pm.xyz/MTc5NDAzMzQ3Njpya29ZQndlUkhFM2ltZVhydURhSk5HN2tNcHMwYXo2ZlFSNWZpMVk3bmNNOjExMzYvYmFscGhhMjUvM2FkMmE4YzBhNGFhMDMyYTcyMWEvQ09OVFJPTC1SZXNvbmFudC1TdGVhbVJJUC5jb20ucmFy";
         Assert.Equal(
             DateTimeOffset.FromUnixTimeSeconds(1794033476).UtcDateTime,
             HostPages.FileDitchExpiry(url)
