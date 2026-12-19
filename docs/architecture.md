@@ -85,7 +85,7 @@ Migrations are appended to `Database.Migrations[]`; never edit an existing entry
 
 ### Catalog sync and update detection
 
-1. Startup and every `CheckIntervalMinutes`: `SyncCatalogAsync(full: false)` pulls REST pages ordered by `modified desc` until it reaches posts not newer than the newest `modified_utc` already in `posts` (or all pages when `catalog_complete` is unset / `full` requested). Upserts into `posts`.
+1. Startup recovers leftover `Queued`/`Downloading`/`Installing` rows (crash mid-job greys out Play): Installed if the game folder or a stored version is still there, otherwise the unfinished first-install row is dropped. Then every `CheckIntervalMinutes`: `SyncCatalogAsync(full: false)` pulls REST pages ordered by `modified desc` until it reaches posts not newer than the newest `modified_utc` already in `posts` (or all pages when `catalog_complete` is unset / `full` requested). Upserts into `posts`.
 2. `CheckForUpdates()` compares each `installs` row with its post: `UpdateDetector.IsUpdate(installed, post)` normalises `VersionKey` (`acf` build if present, else title version; strips "Build ") and only flags a real change — `modified` alone is not enough.
 3. Flagged games with `auto_update = 1` and updates not paused are enqueued; others show "Update available".
 

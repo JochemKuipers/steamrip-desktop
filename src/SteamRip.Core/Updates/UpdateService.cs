@@ -208,8 +208,50 @@ public sealed class UpdateService : IAsyncDisposable
             _settings.AutoUpdatesPaused ? "paused" : "on",
             _settings.FlareSolverrUrl
         );
+        RecoverInterruptedInstalls(_db, _settings.LibraryRoot, _log);
         _worker ??= Task.Run(WorkerLoopAsync);
         _scheduler ??= Task.Run(SchedulerLoopAsync);
+    }
+
+    /// <summary>
+    /// A crash or kill mid-queue leaves <c>Queued</c>/<c>Downloading</c>/<c>Installing</c> in the DB with no live job,
+    /// which greys out Play forever. Restore Installed when the game is still on disk.
+    /// </summary>
+    public static int RecoverInterruptedInstalls(
+        Database db,
+        string libraryRoot,
+        ILogger? log = null
+    )
+    {
+        var n = 0;
+        foreach (var g in db.GetInstalls())
+        {
+            if (
+                g.State
+                is not (InstallState.Queued or InstallState.Downloading or InstallState.Installing)
+            )
+                continue;
+            n++;
+            if (g.InstalledVersion is null && !Directory.Exists(g.ResolvePath(libraryRoot)))
+            {
+                db.RemoveInstall(g.PostId);
+                log?.LogWarning(
+                    "{Name}: interrupted {State} with no files; dropped from the library",
+                    g.Name,
+                    g.State
+                );
+            }
+            else
+            {
+                db.SetInstallState(g.PostId, InstallState.Installed);
+                log?.LogWarning(
+                    "{Name}: interrupted {State}; restored to Installed so Play works",
+                    g.Name,
+                    g.State
+                );
+            }
+        }
+        return n;
     }
 
     // ---- catalog ----
