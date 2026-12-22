@@ -45,7 +45,7 @@ The site publishes no hashes. Archives are `.rar` (RAR5, sometimes multi-volume)
 
 ## 2. Cloudflare and FlareSolverr
 
-- FlareSolverr (smeinecke fork 3.9.x, Chrome 154) at `http://192.168.2.251:8191`. `POST /v1` with `cmd: request.get` returns the solved HTML, cookies and the user agent used. `sessions.create` keeps a browser alive; the fork supports an `actions` array (`eval`, `wait_for`, …) which BuzzHeavier needs.
+- FlareSolverr (smeinecke fork 3.10.1, Chrome 160) at `http://192.168.2.251:8191`. `POST /v1` with `cmd: request.get` returns the solved HTML, cookies and the user agent used. `sessions.create` keeps a browser alive; the client omits a session id and reuses whatever the solver returns (UUID on stock FlareSolverr, `local.v1.<32 lowercase hex>` on the 3.10 fork — homemade ids like `sr-…` are rejected there). The fork supports an `actions` array (`eval`, `wait_for`, …) which BuzzHeavier and FileDitch need.
 - **Cookie handoff works**: `cf_clearance` + UA returned by FlareSolverr are accepted by `curl` and by .NET `HttpClient` from the same public IP. Cookies are bound to IP and UA; the FlareSolverr box shares the LAN egress, which is why this works.
 - FlareSolverr cannot set a `Referer` on `request.get`; hosters that need one (MegaDB) are plain `HttpClient`; BuzzHeavier gets a genuine referer by hopping via `location.href` inside the solver browser.
 - It is a landing-page solver only. Bodies come back as JSON; it never streams a file. Every byte of a game goes through `HttpClient` with `Range`.

@@ -14,7 +14,7 @@ public sealed record SolveResult(
     string Message
 );
 
-/// <summary>Thin client for a FlareSolverr instance (tested against the smeinecke fork 3.9.x, which adds sessions.action/eval).</summary>
+/// <summary>Thin client for a FlareSolverr instance. Session ids come from <c>sessions.create</c> (UUID on stock builds, canonical <c>.v1.</c> ids on the smeinecke 3.10 fork). FileDitch/BuzzHeavier still need the fork's <c>sessions.action</c>.</summary>
 public sealed class FlareSolverrClient(
     HttpClient http,
     Func<string> baseUrl,
@@ -143,8 +143,20 @@ public sealed class FlareSolverrClient(
 
     public async Task<Session> CreateSessionAsync(CancellationToken ct = default)
     {
-        var id = "sr-" + Guid.NewGuid().ToString("N")[..8];
-        await CommandAsync(new { cmd = "sessions.create", session = id }, ct);
+        // Let the solver assign the id. Stock FlareSolverr returns a UUID; the 3.10 fork
+        // returns '<owner>.v1.<32 hex>' and rejects homemade values like 'sr-…'.
+        var root = await CommandAsync(new { cmd = "sessions.create" }, ct);
+        var status = root.TryGetProperty("status", out var s) ? s.GetString() : null;
+        var msg = root.TryGetProperty("message", out var m) ? m.GetString() ?? "" : "";
+        if (
+            status != "ok"
+            || !root.TryGetProperty("session", out var sid)
+            || sid.GetString() is not { Length: > 0 } id
+        )
+        {
+            _log.LogError("FlareSolverr sessions.create failed: {Message}", msg);
+            throw new SolverException($"FlareSolverr: {msg}");
+        }
         _log.LogDebug("FlareSolverr session {Session} created", id);
         return new Session(this, id);
     }

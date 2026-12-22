@@ -104,7 +104,7 @@ A change to a resolver is not done until it has resolved and downloaded at least
 
 ## Machine facts (dev box, Nov 2026)
 
-CachyOS, KDE on Wayland, .NET 10.0.114, `unrar`, `7z`, `secret-tool`, `gdbus`, `umu-run` 1.4.3, `wine`. Proton builds at `/usr/share/steam/compatibilitytools.d/proton-cachyos-{slr,native}`, `~/.steam/root/compatibilitytools.d/Proton-CachyOS Latest`, `~/.local/share/Steam/steamapps/common/Proton - Experimental`. FlareSolverr (smeinecke fork, Chrome 154) at `http://192.168.2.251:8191`. Only Firefox is installed; Playwright downloads its own Chromium on first manual solve.
+CachyOS, KDE on Wayland, .NET 10.0.114, `unrar`, `7z`, `secret-tool`, `gdbus`, `umu-run` 1.4.3, `wine`. Proton builds at `/usr/share/steam/compatibilitytools.d/proton-cachyos-{slr,native}`, `~/.steam/root/compatibilitytools.d/Proton-CachyOS Latest`, `~/.local/share/Steam/steamapps/common/Proton - Experimental`. FlareSolverr (smeinecke fork 3.10.1, Chrome 160) at `http://192.168.2.251:8191`. Only Firefox is installed; Playwright downloads its own Chromium on first manual solve.
 
 ## Releases and packaging
 

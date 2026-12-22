@@ -44,7 +44,7 @@ Gotchas: **the SHA-256 on the page does not match the file** (observed `9ee9…`
 
 Share of posts: ~81 %. Cloudflare managed challenge **plus** a referer rule: loading the share link directly (even through FlareSolverr `request.get`) bounces the browser back to steamrip.com with no cookies. Needs a FlareSolverr **session** with the fork's `actions` support.
 
-1. `FlareSolverrClient.CreateSessionAsync()`; `GetAsync("https://steamrip.com/", session)` so the browser has a genuine origin.
+1. `FlareSolverrClient.CreateSessionAsync()` (reuse the id the solver returns: UUID on stock FlareSolverr, canonical `local.v1.<hex>` on the 3.10 fork); `GetAsync("https://steamrip.com/", session)` so the browser has a genuine origin.
 2. `Session.ActionAsync([...])`:
    - `eval`: `window.location.href = "<shareUrl>"` (navigation with a real referer),
    - `wait_for`: XPath `//a[contains(@class,'download-btn')]`, 30 s,
